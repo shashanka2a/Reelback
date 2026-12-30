@@ -177,7 +177,7 @@ main{padding:12px 0 24px}.preview{--w:max(278px,min(29vw,calc((100svh - 249px)*.
 <section class="preview" aria-label="Story preview">
 <div class="frame">
 <button class="arrow" id="prev" aria-label="Previous Story"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
-<canvas id="card" width="1080" height="1920" aria-label="Story" role="img"></canvas>
+<canvas id="card" width="1080" height="1920" aria-label="Story preview" role="button" aria-pressed="false" aria-keyshortcuts="Space Enter ArrowLeft ArrowRight" tabindex="0"></canvas>
 <button class="arrow" id="next" aria-label="Next Story"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
 </div>
 <div id="player">
@@ -285,11 +285,10 @@ function brand(y,r=24){
  c.save()
  for(let i=0;i<3;i++){
  c.save()
- const pop=enter(.03+i*.085,.38)
- c.globalAlpha*=pop
+ c.globalAlpha*=enter(.03+i*.085,.38)
  c.globalCompositeOperation=i?'screen':'source-over'
  c.fillStyle=['#ff8000','#00e054','#40bcf4'][i]
- c.beginPath();c.arc(540+(i-1)*r*1.62,y,r*pop,0,Math.PI*2);c.fill();c.restore()
+ c.beginPath();c.arc(540+(i-1)*r*1.62,y,r,0,Math.PI*2);c.fill();c.restore()
  }
  c.restore()
 }
@@ -317,7 +316,7 @@ function drawCover(slide){
  brand(249,29)
  reveal(.13,.58,65)
  label(year,530,581,355,'805',cream,-26,908)
- c.restore();reveal(.39,.58,24);c.beginPath();c.rect(0,458,1120*enter(.4,.78),400);c.clip()
+ c.restore();reveal(.39,.58,24)
  c.save();c.translate(540,724);c.rotate(-.053)
  c.shadowBlur=20;c.shadowColor='#20060066'
  label('at the movies',0,0,166,'s',orange,-4,885);c.restore();c.restore()
@@ -328,7 +327,7 @@ function drawCover(slide){
  const x=540+span*(i-(stats.length-1)/2)
  if(i)line(x-span/2,1431,x-span/2,1571,'#fff6e6aa')
  const num=enter(.75+i*.135,.94)
- const shown=num===1?v:(Number(v)*num).toFixed(typeof v==='string'?1:0)
+ const shown=num===1?v:(typeof v==='string'?(Number(v)*num).toFixed(1):Math.round(Number(v)*num))
  label(shown,x,1521,124,'680',cream,-7,span-40)
  label(t,x,1585,30,'m',cream,3,span-24);c.restore()
  })
@@ -356,7 +355,7 @@ function drawList(slide){
  label(top?'Highest rated':'The lineup',540,503,165,'s',top?orange:cream,-4,918);c.restore()
  const h=Math.min(top?198:146,1035/n),y=595+(1035-n*h)/2
  slide.entries.forEach((film,i)=>{
- const delay=.22+i*(top?.145:.068)
+ const delay=.22+i*(top?.16:.1)
  reveal(delay,.47,top?58:31)
  const mid=y+(i+.5)*h
  line(91,y+i*h,989,y+i*h,'#ffebcf85')
@@ -385,12 +384,13 @@ function drawMonth(slide){
  label('Cinema trips',540,519,170,'s',orange,-3);c.restore()
  const max=Math.max(...slide.months)
  slide.months.forEach((n,i)=>{
- reveal(.25+i*.06,.38,15)
+ const delay=.25+i*.07,progress=enter(delay,.7)
+ reveal(delay,.48,15)
  const y=641+i*80
  label('JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ')[i],95,y,35,'m',cream,2,115,'left')
  c.fillStyle=n===max?orange:cream
- c.fillRect(226,y-31,660*n/max*enter(.32+i*.06,.82),29)
- label(n,988,y,40,'650',cream,-1,85,'right');c.restore()
+ c.fillRect(226,y-31,660*n/max*progress,29)
+ label(Math.round(n*progress),988,y,40,'650',cream,-1,85,'right');c.restore()
  })
  reveal(1,.4,12);label(credit||'MY CINEMA DIARY',540,1689,33,'m',cream,2,850);c.restore()
 }
@@ -406,7 +406,7 @@ function render(animated=false){
  const slide=slides[index]
  if(!slide){$('card').getContext('2d').clearRect(0,0,1080,1920);$('caption').textContent='No matching entries';$('switch').replaceChildren();$('prev').hidden=$('next').hidden=true;return}
  if(!animated)paint(canvas,slide)
- $('card').setAttribute('aria-label',(example?'Sample · ':'')+slide.title+' · '+year+' · '+(slide.stats?.map(a=>a.join(' ')).join(', ')||slide.entries?.map(a=>a.name).join(', ')||slide.months.join(', ')))
+ $('card').setAttribute('aria-label',(example?'Sample · ':'')+slide.title+' · '+year+' · '+(slide.stats?.map(a=>a.join(' ')).join(', ')||slide.entries?.map(a=>a.name).join(', ')||slide.months.join(', '))+'. Press Space or Enter to play or pause; use the arrow keys to scrub.')
  $('prev').hidden=$('next').hidden=slides.length<2
  $('caption').textContent=(example?'Sample preview':(demoMode?'Demo · ':'')+slide.title)+'  ·  '+pad(index+1)+' / '+pad(slides.length)
  const s=$('switch')
@@ -599,13 +599,40 @@ $('drop').ondragleave=e=>{if(!$('drop').contains(e.relatedTarget))$('drop').clas
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('active');loadFile(e.dataTransfer.files[0])}
 $('prev').onclick=()=>move(index-1);$('next').onclick=()=>move(index+1)
 document.addEventListener('keydown',e=>{
- if($('guide').open||e.target.matches('input,select'))return
+ if($('guide').open||e.target.matches('input,select,textarea'))return
+ if(e.code==='Space'&&(e.target===document.body||e.target===canvas)||e.code==='Enter'&&e.target===canvas){e.preventDefault();togglePlay();return}
+ if(e.target===canvas&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+  e.preventDefault();if(playing)pause();showTime(position+(e.key==='ArrowRight'?.5:-.5));return
+ }
  if(e.key==='ArrowLeft')move(index-1)
  if(e.key==='ArrowRight')move(index+1)
 })
-let x
-canvas.ontouchstart=e=>x=e.touches[0].clientX
-canvas.ontouchend=e=>{const dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>45)move(index-Math.sign(dx))}
+let pointer=null
+canvas.addEventListener('pointerdown',e=>{
+ if(!ready||!duration||busy||e.button!==0)return
+ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dragging:false,moved:false}
+ canvas.setPointerCapture(e.pointerId)
+})
+canvas.addEventListener('pointermove',e=>{
+ if(!pointer||e.pointerId!==pointer.id)return
+ const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
+ if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)){
+  if(!pointer.dragging&&playing)pause()
+  pointer.dragging=true
+ }else if(Math.abs(dy)>8)pointer.moved=true
+ if(pointer.dragging){
+  const rect=canvas.getBoundingClientRect()
+  showTime(clamp((e.clientX-rect.left)/rect.width)*duration)
+ }
+})
+canvas.addEventListener('pointerup',e=>{
+ if(!pointer||e.pointerId!==pointer.id)return
+ const {dragging,moved}=pointer
+ pointer=null
+ if(dragging){const rect=canvas.getBoundingClientRect();showTime(clamp((e.clientX-rect.left)/rect.width)*duration)}
+ else if(!moved)togglePlay()
+})
+canvas.addEventListener('pointercancel',e=>{if(pointer?.id===e.pointerId)pointer=null})
 $('source').onchange=selectSource
 $('year').onchange=()=>build()
 $('ratings').onchange=()=>build()
@@ -618,10 +645,10 @@ Promise.all([photo.decode(),document.fonts.load('805 355px Inter'),document.font
 const fps=30, clamp=v=>Math.min(1,Math.max(0,v)),smooth=v=>clamp(v)**2*(3-2*clamp(v))
 let localTime=Infinity,starts=[],duration=0,position=0,playing=false,anim=0,epoch=0
 let abortExport=false,exporting=false,videoURL=''
-const enter=(delay,span)=>1-(1-clamp((localTime-delay)/span))**3
+const enter=(delay,span)=>smooth((localTime-delay)/span)
 function reveal(delay,span,rise){
  const u=enter(delay,span)
- c.save();c.globalAlpha*=u;c.translate(0,(1-u)*rise)
+ c.save();c.globalAlpha*=u;c.translate(0,(1-u)*rise*.28)
 }
 function resetPlayer(){
  duration=0
@@ -641,58 +668,20 @@ function syncPlayer(){
  $('scrub').value=position;$('scrub').style.setProperty('--pct',(duration?100*position/duration:0)+'%')
  $('clock').textContent=stamp(position)+' / '+stamp(duration)
 }
-function beam(t,amount){
- c.save()
- c.globalCompositeOperation='screen'
- const power=.6+.14*Math.sin(5.4*t)+.07*Math.cos(12.1*t)
- const halo=c.createRadialGradient(534,934,4,534,934,300)
- halo.addColorStop(0,'#fff1c4');halo.addColorStop(.16,'#ffbb6670');halo.addColorStop(1,'#ff6a1400')
- c.globalAlpha=power*amount;c.fillStyle=halo;c.fillRect(225,630,610,610)
- c.fillStyle='#ffedd1'
- for(let i=0;i<108;i++){
- const z=(i*.61803399)%1, dx=14+z*575
- const x=534+dx+Math.sin(i*71+t*.8)*13
- const dy=(i*31.082+t*(.02+z*.035))%1
- const y=934-dx*(.37+1.55*dy)
- c.globalAlpha=amount*(.22+.22*Math.sin(t*2.8+2*i))*Math.sin(Math.PI*dy)
- c.beginPath();c.arc(x,y,.9+2*z,0,Math.PI*2);c.fill()
- }
- c.restore()
-}
-function flare(t){
- const u=clamp((t+.42)/.84)
- if(u===0||u===1)return
- c.save();c.globalCompositeOperation='screen'
- const x=1800-2520*smooth(u)
- const leak=c.createLinearGradient(x-580,880,x+580,1040)
- leak.addColorStop(0,'#c13c0000');leak.addColorStop(.28,'#ff48006b')
- leak.addColorStop(.5,'#ffbb63bf');leak.addColorStop(.61,'#ff6a2893');leak.addColorStop(1,'#e1270000')
- c.globalAlpha=.72*Math.sin(Math.PI*u);c.fillStyle=leak;c.fillRect(0,0,1080,1920)
- c.restore()
-}
 function sceneAt(t){let k=0;while(k+1<starts.length&&starts[k+1]<=t)k++;return k}
 function motionFrame(target,t){
  const k=sceneAt(t),slide=slides[k],elapsed=t-starts[k],left=(starts[k+1]??duration)-t
  localTime=elapsed
  c=target.getContext('2d');c.save()
  c.drawImage(photo,0,0,1080,1920)
- const exit=k<slides.length-1?smooth((.38-left)/.38):0
+ const fadeIn=smooth(elapsed/.55)
+ const fadeOut=k<slides.length-1?smooth(left/.32):1
+ c.save();c.globalAlpha*=fadeIn*fadeOut;c.translate(0,(1-fadeIn)*14)
  const cover=slide.kind==='cover'
- if(cover){
-  beam(t,1)
-  c.fillStyle='rgba(10,5,3,'+(.82*exit)+')';c.fillRect(0,0,1080,1920)
- }else{
-  c.fillStyle='#0f0908';c.globalAlpha=.83*exit;c.fillRect(0,0,1080,1920)
- }
- c.save();c.globalAlpha=1-exit;c.translate(0,-42*exit)
  if(cover)drawCover(slide)
  else if(slide.kind==='month')drawMonth(slide)
  else drawList(slide)
- c.restore();c.globalAlpha=1
- if(!cover)beam(t,.19)
- if(k>0&&elapsed<.42)flare(elapsed)
- else if(k<slides.length-1&&left<.42)flare(-left)
- c.restore();localTime=Infinity
+ c.restore();c.restore();localTime=Infinity
  return k
 }
 function showTime(t){
@@ -703,6 +692,7 @@ function showTime(t){
 }
 function pause(){
  playing=false;cancelAnimationFrame(anim)
+ canvas.setAttribute('aria-pressed','false')
  $('plabel').textContent=duration&&position>=duration?'Replay':'Play'
  $('picon').setAttribute('d','M3 1L15 8 3 15Z')
 }
@@ -718,6 +708,7 @@ function togglePlay(){
  if(!ready||!duration||busy)return
  if(position>=duration-.005)position=0
  playing=true
+ canvas.setAttribute('aria-pressed','true')
  $('picon').setAttribute('d','M2 1H6V15H2ZM10 1H14V15H10Z')
  $('plabel').textContent='Pause'
  epoch=performance.now()-position*1000
@@ -731,9 +722,6 @@ $('scrub').oninput=e=>{
  showTime(t);if(!playing)pause()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()})
-document.addEventListener('keydown',e=>{
- if(e.code==='Space'&&e.target===document.body&&!$('guide').open){e.preventDefault();togglePlay()}
-})
 function clearDownload(){
  if(videoURL)URL.revokeObjectURL(videoURL)
  videoURL='';$('videoStatus').replaceChildren()
